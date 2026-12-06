@@ -37,6 +37,10 @@ h1{font-size:clamp(44px,7vw,76px);line-height:1.04;letter-spacing:-2.4px;margin:
 .icon{width:42px;height:42px;border-radius:12px;background:#173a5a;border:1px solid #2d6b9c;display:grid;place-items:center;font-size:20px;margin-bottom:16px}
 .status{display:inline-block;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:750;background:#3a2d18;color:var(--amber);border:1px solid #74552a}
 .status.live{background:#12372d;color:#82e2b7;border-color:#286b55}
+.download-counter{display:flex;align-items:center;gap:7px;margin:10px 0 0!important;color:var(--muted);font-size:13px}
+.download-counter .counter-icon{color:var(--green);font-size:16px;font-weight:800}
+.download-counter strong{color:#c7eaff;font-size:15px;font-variant-numeric:tabular-nums}
+.counter-note{margin:12px 0 0;color:var(--muted);font-size:12px}
 section{padding:28px 0 44px}
 .section-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:18px}
 h2.section-title{font-size:30px;letter-spacing:-.7px;margin:0}
@@ -92,6 +96,7 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
           <p><strong>Текущая сборка:</strong> 1.1.0+4</p>
           <span class="status live">Опубликовано</span>
           <p style="margin-top:14px"><a class="btn primary" href="https://github.com/sdvg001/MotoKey-Firmware/releases/download/apps-v1.1.0/app-release.apk">Скачать APK ↗</a></p>
+          <p class="download-counter" aria-live="polite"><span class="counter-icon" aria-hidden="true">↓</span><strong data-download-count="android">—</strong><span>скачиваний APK</span></p>
           <p style="font-size:13px">Версия 1.1.0+4 · 48,6 МБ · <a href="instructions.html#android">Инструкция по Android ↗</a> · <a href="https://github.com/sdvg001/MotoKey-Firmware/releases/tag/apps-v1.1.0">Релиз ↗</a></p>
         </article>
         <article class="card">
@@ -101,6 +106,7 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
           <p><strong>Текущая версия:</strong> 1.5.0</p>
           <span class="status live">Опубликовано</span>
           <p style="margin-top:14px"><a class="btn primary" href="https://github.com/sdvg001/MotoKey-Firmware/releases/download/apps-v1.1.0/MotoKeyFlasher-Setup-1.5.0-x64.exe">Скачать установщик ↗</a></p>
+          <p class="download-counter" aria-live="polite"><span class="counter-icon" aria-hidden="true">↓</span><strong data-download-count="windows">—</strong><span>скачиваний установщика</span></p>
           <p style="font-size:13px">Windows x64 · 13,5 МБ · Требуется .NET 10 Desktop Runtime · <a href="instructions.html#flasher">Инструкция по Flasher ↗</a> · <a href="https://github.com/sdvg001/MotoKey-Firmware/releases/tag/apps-v1.1.0">Релиз ↗</a></p>
         </article>
         <article class="card">
@@ -110,10 +116,12 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
           <p><strong>Последняя стабильная версия:</strong> 3.2.0</p>
           <span class="status live">Опубликована</span>
           <p style="margin-top:14px"><a class="btn primary" href="https://github.com/sdvg001/MotoKey-Firmware/releases/tag/v3.2.0">Открыть релиз 3.2.0 ↗</a></p>
+          <p class="download-counter" aria-live="polite"><span class="counter-icon" aria-hidden="true">↓</span><strong data-download-count="firmware">—</strong><span>скачиваний файлов прошивки</span></p>
           <p style="font-size:13px"><a href="https://github.com/sdvg001/MotoKey-Firmware/releases/tag/v3.3.0">Экспериментальная 3.3.0 — Timer START ↗</a></p>
           <p style="font-size:13px"><a href="instructions.html#flasher">Инструкция по прошивке ↗</a></p>
         </article>
       </div>
+      <p class="counter-note" id="download-counter-note">Счётчики берутся из GitHub Releases и автоматически обновляются при открытии страницы и затем каждые 10 минут.</p>
       <div class="note"><strong>Важно:</strong> для обычного обновления уже привязанного контроллера не включай флажок сброса привязки в Flasher. Сброс удалит текущие pairing-данные, после чего телефоны придётся подключить заново.</div>
     </section>
 
@@ -166,5 +174,95 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
 <footer>
   <div class="wrap footer-row"><div><strong style="color:#eaf5ff">MotoKey</strong><br>Небольшой проект для управления запуском и питанием мотоцикла. Проект развивается.</div><div>Официальный репозиторий: <a href="https://github.com/sdvg001/MotoKey-Firmware">GitHub / MotoKey-Firmware</a></div></div>
 </footer>
+
+<script>
+(() => {
+  const endpoint = "https://api.github.com/repos/sdvg001/MotoKey-Firmware/releases?per_page=100";
+  const formatter = new Intl.NumberFormat("ru-RU");
+  const fields = {
+    android: document.querySelector('[data-download-count="android"]'),
+    windows: document.querySelector('[data-download-count="windows"]'),
+    firmware: document.querySelector('[data-download-count="firmware"]')
+  };
+  const note = document.getElementById("download-counter-note");
+  let updating = false;
+
+  function totalDownloads(releases, releaseMatches, assetMatches) {
+    return releases
+      .filter(release => releaseMatches(release.tag_name || ""))
+      .reduce((total, release) => {
+        const assets = Array.isArray(release.assets) ? release.assets : [];
+        return total + assets
+          .filter(asset => assetMatches(asset.name || ""))
+          .reduce((sum, asset) => sum + (Number(asset.download_count) || 0), 0);
+      }, 0);
+  }
+
+  function show(key, count, checkedAt) {
+    const field = fields[key];
+    if (!field) return;
+    field.textContent = formatter.format(count);
+    field.title = "GitHub Releases · проверено " + checkedAt;
+  }
+
+  async function refreshDownloadCounters() {
+    if (updating) return;
+    updating = true;
+    try {
+      const response = await fetch(endpoint, {
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error("GitHub API: HTTP " + response.status);
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw new Error("Неожиданный ответ GitHub API");
+
+      const appRelease = tag => /^apps-/i.test(tag);
+      const firmwareRelease = tag => /^v\\d+\\./i.test(tag);
+      const checkedAt = new Date().toLocaleTimeString("ru-RU", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+
+      show("android", totalDownloads(
+        releases,
+        appRelease,
+        name => name.toLowerCase().endsWith(".apk")
+      ), checkedAt);
+
+      show("windows", totalDownloads(
+        releases,
+        appRelease,
+        name => /^MotoKeyFlasher-Setup-.*\\.exe$/i.test(name)
+      ), checkedAt);
+
+      show("firmware", totalDownloads(
+        releases,
+        firmwareRelease,
+        name => name.toLowerCase().endsWith(".bin")
+      ), checkedAt);
+
+      if (note) {
+        note.textContent = "Реальные скачивания файлов из GitHub Releases. Обновлено: " +
+          checkedAt + "; следующая проверка примерно через 10 минут. Прошивка учитывает скачивания отдельных .bin-файлов всех опубликованных версий.";
+      }
+    } catch (error) {
+      console.warn("Не удалось обновить счётчики MotoKey:", error);
+      for (const field of Object.values(fields)) {
+        if (field) field.title = "Не удалось получить актуальные данные GitHub. Проверь подключение и обнови страницу.";
+      }
+      if (note) {
+        note.textContent = "Счётчики GitHub временно недоступны. Они обновятся при следующей проверке или после перезагрузки страницы.";
+      }
+    } finally {
+      updating = false;
+    }
+  }
+
+  refreshDownloadCounters();
+  window.setInterval(refreshDownloadCounters, 10 * 60 * 1000);
+})();
+</script>
+
 </body>
 </html>
