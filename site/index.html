@@ -218,7 +218,7 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
       if (!Array.isArray(releases)) throw new Error("Неожиданный ответ GitHub API");
 
       const appRelease = tag => /^apps-/i.test(tag);
-      const firmwareRelease = tag => /^v\\d+\\./i.test(tag);
+      const firmwareRelease = tag => /^v\d+\./i.test(tag);
       const checkedAt = new Date().toLocaleTimeString("ru-RU", {
         hour: "2-digit",
         minute: "2-digit"
@@ -233,7 +233,7 @@ footer{border-top:1px solid rgba(130,170,210,.16);margin-top:36px;padding:28px 0
       show("windows", totalDownloads(
         releases,
         appRelease,
-        name => /^MotoKeyFlasher-Setup-.*\\.exe$/i.test(name)
+        name => /^MotoKeyFlasher-Setup-.*\.exe$/i.test(name)
       ), checkedAt);
 
       show("firmware", totalDownloads(
